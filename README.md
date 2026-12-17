@@ -37,9 +37,9 @@ ReviewReach removes the friction:
 |---|---|
 | Google Sign-In and multi-branch management | Zero install: works from a QR scan in any browser |
 | Branch picker backed by Google Maps | Star rating, then an instant AI-written draft |
-| Printable and shareable QR codes | Voice-to-review (speak, get a review) |
-| Live stats: scans, visits, copies, conversion rate | Review in 25 languages |
-| Private feedback inbox for low ratings | One-tap copy and jump to Google |
+| Printable and shareable QR codes | Voice input, streamed live to Deepgram |
+| Live stats: scans, visits, copies, conversion rate | Customer page in English and Hindi |
+| Private feedback inbox | One-tap copy and jump to Google |
 | 25-language app interface, OTA updates | |
 
 ## 🏗️ Architecture
@@ -74,6 +74,8 @@ flowchart LR
 ## 🧠 Key Engineering Decisions
 
 - **Customer flow on a static page, not in the app.** QR codes point to `web/index.html` (GitHub Pages), so customers install nothing.
+- **Cached AI drafts.** Star drafts are generated per branch and language and cached on the server, so most customer page loads are served without an AI call.
+- **Streaming voice.** The browser streams audio to the backend over a WebSocket, and the backend relays it to Deepgram and forwards transcripts back.
 - **Backend API proxy.** An earlier version called Gemini, Places and Firestore straight from the browser with exposed keys. All calls now go through `server/`.
 - **Firebase JS SDK, not `@react-native-firebase`.** A Metro config override fixes the dual-package CJS/ESM resolution issue in SDK 57 (`metro.config.js`).
 - **Native Google Sign-In** for reliable auth in APK builds, with a dev-skip fallback in Expo Go.
@@ -95,8 +97,8 @@ merchant-review-app/
 ├── firestore.rules         # Firestore security rules
 └── server/                 # Express API proxy
     └── src/
-        ├── routes/         # voiceReview, review, places, branches, analytics, feedback
-        └── services/       # deepgram, gemini, firestore
+        ├── routes/         # session, review (drafts + generate), voiceStream, places, placesSearch, buttons, events, analytics, feedback
+        └── services/       # gemini, places, firestore, firebaseAdmin
 ```
 
 ## 🚀 Getting Started
@@ -153,7 +155,9 @@ After deploying `server/` (Cloud Run, Railway, Render, ...), update the domain i
 2. **`web/index.html`**: the `connect-src` directive of the Content-Security-Policy meta tag.
 3. **`server/src/index.ts`**: restrict CORS, e.g. `app.use(cors({ origin: 'https://yourdomain.github.io' }))` (it allows all origins by default).
 
-## 🌍 Supported Languages
+## 🌍 App Languages
+
+The merchant app interface supports 25 languages. The customer review page currently supports English and Hindi.
 
 English, Spanish, Hindi, Gujarati, Arabic, Bengali, Chinese, French, German, Indonesian, Italian, Japanese, Kannada, Korean, Malayalam, Marathi, Odia, Panjabi, Portuguese, Russian, Tamil, Telugu, Thai, Turkish, Urdu
 
