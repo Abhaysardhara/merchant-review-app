@@ -1,207 +1,166 @@
-# ReviewReach
+<div align="center">
 
-AI-powered Google review generator for local businesses. Merchants create QR codes for each branch — customers scan, get an AI-drafted review, and paste it on Google Maps in under 30 seconds.
+# ⭐ ReviewReach
 
-## How It Works
+**Turn happy customers into Google reviews in under 30 seconds.**
 
-1. **Merchant** signs in, adds a branch (selects from Google Maps), and gets a QR code + shareable link
-2. **Customer** scans the QR / opens the link, rates the experience, gets an AI-generated review draft
-3. Customer taps "Copy & Open Google" — the review is copied to clipboard, Google Maps opens to the review page
-4. **Merchant** sees real-time analytics: scans, link visits, reviews copied, and conversion rate
+AI-powered review drafting for local businesses. One QR code per branch, no app install for customers.
 
-## Tech Stack
+![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Expo](https://img.shields.io/badge/Expo-SDK_57-000020?style=flat-square&logo=expo&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=black)
+![Gemini](https://img.shields.io/badge/Gemini-AI-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![Languages](https://img.shields.io/badge/Languages-25-blue?style=flat-square)
+
+</div>
+
+---
+
+## 💡 The Problem
+
+Local businesses live and die by Google reviews, but most happy customers never leave one. Writing a review takes effort, and customers don't know what to say.
+
+## ✅ The Solution
+
+ReviewReach removes the friction:
+
+1. **Merchant** signs in, picks their branch from Google Maps, and gets a QR code and shareable link.
+2. **Customer** scans the QR (or opens the link), rates their experience, and gets an AI-drafted review. No download or sign-up needed.
+3. **One tap** on "Copy & Open Google" copies the review and opens the Google Maps review page.
+4. **Merchant** sees real-time analytics: scans, link visits, reviews copied and conversion rate.
+
+## ✨ Features
+
+| For merchants | For customers |
+|---|---|
+| Google Sign-In and multi-branch management | Zero install: works from a QR scan in any browser |
+| Branch picker backed by Google Maps | Star rating, then an instant AI-written draft |
+| Printable and shareable QR codes | Voice-to-review (speak, get a review) |
+| Live stats: scans, visits, copies, conversion rate | Review in 25 languages |
+| Private feedback inbox for low ratings | One-tap copy and jump to Google |
+| 25-language app interface, OTA updates | |
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    M[Merchant app<br/>React Native + Expo] -->|Auth, CRUD| F[(Firebase<br/>Auth + Firestore)]
+    C[Customer web page<br/>static HTML] -->|review, voice, analytics| S[Express API proxy]
+    S --> G[Gemini]
+    S --> D[Deepgram STT]
+    S --> P[Google Places]
+    S --> F
+```
+
+**Security first:** every external API call (Gemini, Deepgram, Places, Firestore) goes through the Express proxy, so **no API keys ship to the browser or the app bundle**.
+
+## 🧰 Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Framework | React Native 0.86 + Expo SDK 57 |
+| App framework | React Native 0.86 + Expo SDK 57 |
 | Language | TypeScript 5.7 |
-| Auth | Firebase Auth + Google Sign-In (native) |
+| Auth | Firebase Auth + native Google Sign-In |
 | Database | Cloud Firestore |
-| AI | Gemini API (proxied through backend server) |
-| STT | Deepgram nova-3 (voice-to-review via backend) |
-| Backend | Express.js API server (API key proxy) |
+| AI | Gemini API (via backend proxy) |
+| Speech-to-text | Deepgram nova-3 (via backend) |
+| Backend | Node.js + Express API proxy |
 | Navigation | React Navigation 6 (native stack) |
-| i18n | 25 languages (custom lightweight system) |
-| OTA Updates | EAS Update |
-| Build | EAS Build (APK/AAB) |
+| i18n | 25 languages, custom lightweight system |
+| Delivery | EAS Build (APK/AAB) + EAS Update (OTA) |
 
-## Project Structure
+## 🧠 Key Engineering Decisions
+
+- **Customer flow on a static page, not in the app.** QR codes point to `web/index.html` (GitHub Pages), so customers install nothing.
+- **Backend API proxy.** An earlier version called Gemini, Places and Firestore straight from the browser with exposed keys. All calls now go through `server/`.
+- **Firebase JS SDK, not `@react-native-firebase`.** A Metro config override fixes the dual-package CJS/ESM resolution issue in SDK 57 (`metro.config.js`).
+- **Native Google Sign-In** for reliable auth in APK builds, with a dev-skip fallback in Expo Go.
+- **Atomic analytics.** Counters (`totalScans`, `linkVisits`, `reviewsCopied`) are flat fields incremented with `FieldValue.increment()` (app) or REST `fieldTransforms` (server), so concurrent scans never overwrite each other.
+
+## 📁 Project Structure
 
 ```
 merchant-review-app/
-├── App.tsx                  # Root — providers + navigator
-├── config.ts                # Environment variables (Maps, OAuth client IDs)
-├── metro.config.js          # Firebase dual-package fix for SDK 57
-├── navigation/
-│   └── AppNavigator.tsx     # Auth-gated merchant stack
-├── screens/
-│   ├── SignInScreen.tsx      # Google Sign-In (native) + dev skip
-│   ├── MerchantDashboardScreen.tsx  # Branch list + overall stats
-│   ├── BranchDetailScreen.tsx       # Per-branch stats, QR code, edit
-│   ├── StoreSelectorScreen.tsx      # Google Maps place picker
-│   ├── FeedbackInboxScreen.tsx      # Private customer feedback
-│   ├── SettingsScreen.tsx           # Preferences, legal, account
-│   └── ...                          # About, FAQ, Contact, Privacy, Terms, etc.
-├── components/
-│   ├── QRCodeCard.tsx       # QR code generation + share/save
-│   ├── StarRating.tsx       # Interactive star rating
-│   ├── LanguageSelector.tsx # Review language picker
-│   └── StoreSelector.tsx    # Google Maps autocomplete
-├── services/
-│   ├── firebase.ts          # Auth, Firestore CRUD, analytics writes
-│   ├── aiService.ts         # Offline review draft generation (in-app)
-│   ├── analytics.ts         # Stat helpers (CVR, formatting)
-│   └── mapsResolver.ts      # Google Maps URL → Place ID resolver
-├── store/
-│   └── MerchantContext.tsx  # Global state — auth, branches, CRUD
-├── i18n/                    # 25 translation files + index
-├── types/
-│   └── index.ts             # Domain types, nav param lists
-├── web/
-│   └── index.html           # Customer-facing review page (GitHub Pages)
-└── server/                  # Express.js API proxy (keeps all keys server-side)
-    ├── src/
-    │   ├── index.ts         # Server entry point
-    │   ├── routes/
-    │   │   ├── voiceReview.ts   # POST /merchants/:id/voice-review (Deepgram + Gemini)
-    │   │   ├── review.ts       # POST /review/generate (Gemini proxy)
-    │   │   ├── places.ts       # GET  /places/:placeId (Google Places proxy)
-    │   │   ├── branches.ts     # GET  /merchants/:uid/branches/:placeId
-    │   │   ├── analytics.ts    # POST /merchants/:uid/branches/:placeId/analytics
-    │   │   └── feedback.ts     # POST /merchants/:uid/branches/:placeId/feedback
-    │   └── services/
-    │       ├── deepgram.ts     # Deepgram STT (nova-3)
-    │       ├── gemini.ts       # Gemini review generation
-    │       └── firestore.ts    # Firestore REST client
-    ├── .env.example
-    └── package.json
+├── App.tsx                 # Root: providers + navigator
+├── config.ts               # Environment variables
+├── navigation/             # Auth-gated merchant stack
+├── screens/                # Dashboard, BranchDetail, StoreSelector, FeedbackInbox, Settings, ...
+├── components/             # QRCodeCard, StarRating, LanguageSelector, StoreSelector
+├── services/               # firebase, aiService, analytics, mapsResolver
+├── store/                  # MerchantContext: global auth + branch state
+├── i18n/ · locales/        # 25 translations
+├── web/index.html          # Customer-facing review page
+├── firestore.rules         # Firestore security rules
+└── server/                 # Express API proxy
+    └── src/
+        ├── routes/         # voiceReview, review, places, branches, analytics, feedback
+        └── services/       # deepgram, gemini, firestore
 ```
 
-## Setup
+## 🚀 Getting Started
 
 ### Prerequisites
+- Node.js >= 20.19, plus Expo CLI and EAS CLI
+- A Firebase project with Auth (Google provider) and Firestore enabled
+- Google Cloud: Maps API key and OAuth client IDs (Web + Android)
 
-- Node.js >= 20.19
-- Expo CLI (`npm install -g expo-cli`)
-- EAS CLI (`npm install -g eas-cli`)
-- Firebase project with Auth (Google provider) + Firestore enabled
-- Google Cloud Console: Maps API key, OAuth client IDs (Web + Android)
-
-### Install
-
+### 1. Install
 ```bash
 git clone https://github.com/Abhaysardhara/merchant-review-app.git
 cd merchant-review-app
 npm install --legacy-peer-deps
 ```
 
-### Environment Variables
-
-Create a `.env` file:
-
+### 2. Configure the app
+Create `.env`:
 ```env
 EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=your_maps_api_key
 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=your_web_client_id
 EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your_android_client_id
 ```
+Add an Android app (`com.reviewreach.app`) in Firebase with your EAS SHA-1, then place `google-services.json` in the project root.
 
-### Firebase Setup
-
-1. Create a Firebase project and enable **Authentication** (Google provider) and **Firestore**
-2. Add an Android app (`com.reviewreach.app`) with your EAS build SHA-1 fingerprint
-3. Download `google-services.json` and place it in the project root
-4. The Web Client ID from Firebase Auth's Google provider config goes in `SignInScreen.tsx`
-
-### Run
-
+### 3. Run the backend
 ```bash
-# Development (Expo Go — uses dev skip for auth)
-npx expo start
-
-# Build APK
-npx eas-cli build --platform android --profile preview
-
-# Build AAB (production)
-npx eas-cli build --platform android --profile production
-
-# OTA update
-CI=1 npx eas-cli update --branch main --message "description" --environment production
+cd server && npm install
+cp .env.example .env     # add your keys
+npm run dev              # hot reload  |  npm run start for production
 ```
 
-## Backend Server (API Proxy)
-
-All external API calls (Gemini, Google Places, Firestore) are proxied through an Express.js backend so that **no API keys are exposed in client-side code**.
-
-### Environment Variables
-
-Create `server/.env` (see `server/.env.example`):
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DEEPGRAM_API_KEY` | Yes | [Deepgram console](https://console.deepgram.com/) — used for voice-to-text (nova-3) |
-| `GEMINI_API_KEY` | Yes | [Google AI Studio](https://aistudio.google.com/apikey) — used for AI review generation |
-| `GOOGLE_MAPS_API_KEY` | Yes | [Google Cloud Console](https://console.cloud.google.com/apis/credentials) — Places API (New) |
-| `FIREBASE_PROJECT_ID` | No | Defaults to `review-reach-58103` |
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `DEEPGRAM_API_KEY` | Yes | Voice-to-text |
+| `GEMINI_API_KEY` | Yes | AI review generation |
+| `GOOGLE_MAPS_API_KEY` | Yes | Places API (New) |
+| `FIREBASE_PROJECT_ID` | No | Defaults to the project's ID |
 | `PORT` | No | Defaults to `3000` |
 
-### Changing the Backend Domain
-
-When you deploy the server (e.g. Cloud Run, Railway, Render), update the domain in **one place**:
-
-**`web/index.html`** — near the top of the `<script>` block:
-```js
-var API_BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:3000'
-  : 'https://api.reviewreach.app';   // ← change this to your production domain
-```
-
-### Content Security Policy (CSP)
-
-The web page restricts which domains it can connect to via a `<meta>` CSP tag. Update `connect-src` to match your production domain:
-
-**`web/index.html`** — in the `<head>`:
-```html
-<meta http-equiv="Content-Security-Policy" content="
-  ...
-  connect-src https://api.reviewreach.app http://localhost:3000;
-  ...                ↑ change this to your production domain
-" />
-```
-
-### CORS (allowed origins)
-
-By default the server allows all origins (`cors()`). To restrict it to only your web page domain, update:
-
-**`server/src/index.ts`**:
-```ts
-app.use(cors({ origin: 'https://yourdomain.github.io' }));
-```
-
-### Run the Server
-
+### 4. Run the app
 ```bash
-cd server
-npm install
-npm run dev      # development (tsx watch, hot reload)
-npm run start    # production
+npx expo start                                          # development (Expo Go uses dev-skip auth)
+npx eas-cli build --platform android --profile preview  # APK
+npx eas-cli build --platform android --profile production  # AAB
+CI=1 npx eas-cli update --branch main --message "msg" --environment production  # OTA update
 ```
 
-## Key Architecture Decisions
+## 🌐 Deploying the Backend
 
-**Firebase JS SDK (not @react-native-firebase):** Uses the web-compatible Firebase SDK with a Metro config override to fix the dual-package CJS/ESM resolution issue in SDK 57. See `metro.config.js`.
+After deploying `server/` (Cloud Run, Railway, Render, ...), update the domain in these places:
 
-**Native Google Sign-In:** Uses `@react-native-google-signin/google-signin` for reliable auth in APK builds. Falls back to dev skip button in Expo Go (native module not available).
+1. **`web/index.html`**: the `API_BASE` constant near the top of the script.
+2. **`web/index.html`**: the `connect-src` directive of the Content-Security-Policy meta tag.
+3. **`server/src/index.ts`**: restrict CORS, e.g. `app.use(cors({ origin: 'https://yourdomain.github.io' }))` (it allows all origins by default).
 
-**Customer web page:** The customer review flow runs on a static HTML page (`web/index.html`) hosted on GitHub Pages — not inside the app. QR codes and share links point to this page. This avoids requiring customers to install anything.
-
-**Backend API proxy:** The web page previously called Gemini, Google Places, and Firestore directly with API keys exposed in the HTML source. All external API calls are now proxied through the Express.js backend (`server/`), so no credentials are shipped to the browser.
-
-**Flat Firestore analytics:** Branch analytics (`totalScans`, `linkVisits`, `reviewsCopied`) are stored as flat fields on the branch document and incremented atomically via `FieldValue.increment()` (app) or Firestore REST `fieldTransforms` (backend server).
-
-## Supported Languages
+## 🌍 Supported Languages
 
 English, Spanish, Hindi, Gujarati, Arabic, Bengali, Chinese, French, German, Indonesian, Italian, Japanese, Kannada, Korean, Malayalam, Marathi, Odia, Panjabi, Portuguese, Russian, Tamil, Telugu, Thai, Turkish, Urdu
 
-## License
+## 👤 Author
 
-Private — All rights reserved.
+**Abhay Sardhara**: [LinkedIn](https://www.linkedin.com/in/abhaysardhara7675/) · [GitHub](https://github.com/Abhaysardhara)
+
+## 📄 License
+
+Private. All rights reserved.
